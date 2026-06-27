@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FetchPix - 优化布局原型</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 400px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+            color: #1e293b;
+            padding: 0;
+            margin: 0;
+        }
+
+        .container {
+            padding: 20px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding: 16px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .header h2 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0;
+            letter-spacing: -0.3px;
+        }
+
+        /* 状态指示器 */
+        .status-section {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            background: #f1f5f9;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            flex-shrink: 0;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4ade80;
+        }
+
+        .status-section.recording {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+
+        .status-section.recording .status-dot {
+            background: #ef4444;
+            animation: pulse-dot 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+        }
+
+        .status-text {
+            font-weight: 600;
+            font-size: 13px;
+            white-space: nowrap;
+            color: #475569;
+        }
+
+        .status-section.recording .status-text {
+            color: #dc2626;
+        }
+
+        /* 输入框 */
+        .input-section {
+            margin-bottom: 18px;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 14px 18px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 14px;
+            transition: all 0.25s ease;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+        }
+
+        /* 按钮分组容器 */
+        .button-group {
+            margin-bottom: 12px;
+        }
+
+        .group-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+            padding-left: 4px;
+        }
+
+        /* 网格布局 */
+        .button-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .button-grid.single {
+            grid-template-columns: 1fr;
+        }
+
+        /* 按钮样式 */
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            min-height: 48px;
+        }
+
+        .btn svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        /* 主按钮 - 录制控制 */
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25);
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+            box-shadow: 0 6px 20px rgba(59, 130, 246, 0.35);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+        }
+
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            box-shadow: 0 6px 20px rgba(239, 68, 68, 0.35);
+        }
+
+        /* 次按钮 - 内容管理 */
+        .btn-secondary {
+            background: white;
+            color: #475569;
+            border: 2px solid #e2e8f0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .btn-secondary:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+
+        /* 第三级按钮 - 报告操作 */
+        .btn-tertiary {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+        }
+
+        .btn-tertiary:hover {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
+        }
+
+        .btn-warning:hover {
+            background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+            box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+        }
+
+        /* 预览区域 */
+        .preview-section {
+            margin-top: 18px;
+        }
+
+        .preview-section h3 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #64748b;
+            margin-bottom: 10px;
+        }
+
+        .report-content {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 18px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 13px;
+            line-height: 1.7;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+        }
+
+        /* 页脚 */
+        .footer {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e2e8f0;
+            text-align: right;
+            font-size: 11px;
+            color: #94a3b8;
+        }
+
+        /* 原型说明 */
+        .prototype-note {
+            background: #fef3c7;
+            border: 1px solid #fcd34d;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 12px;
+            color: #92400e;
+        }
+
+        .prototype-note strong {
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        /* Tab导航 */
+        .tab-nav {
+            display: flex;
+            gap: 6px;
+            background: white;
+            padding: 6px;
+            border-radius: 14px;
+            margin-bottom: 18px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            background: transparent;
+            color: #64748b;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .tab-btn svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .tab-btn:hover {
+            background: #f8fafc;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        /* Tab内容区域 */
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 配置面板（Tab版本） */
+        .config-options-full {
+            padding: 0;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 14px;
+            cursor: pointer;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            transition: all 0.2s ease;
+        }
+
+        .checkbox-item:hover {
+            border-color: #94a3b8;
+            background: #f8fafc;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        .checkbox-icon {
+            flex-shrink: 0;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            font-size: 20px;
+        }
+
+        .checkbox-icon.static {
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        }
+
+        .checkbox-icon.tracking {
+            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+        }
+
+        .checkbox-icon.options {
+            background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+        }
+
+        .checkbox-icon.hmr {
+            background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%);
+        }
+
+        .checkbox-input {
+            margin-top: 12px;
+            width: 22px;
+            height: 22px;
+            accent-color: #3b82f6;
+            cursor: pointer;
+        }
+
+        .checkbox-label {
+            flex: 1;
+            padding-top: 4px;
+        }
+
+        .checkbox-title {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 6px;
+        }
+
+        .checkbox-desc {
+            display: block;
+            font-size: 12px;
+            color: #64748b;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="prototype-note">
+            <strong>📐 原型设计说明</strong>
+            主要改进：Tab页设计（录制/配置分离）、按钮分组、网格布局、图标增强
+        </div>
+
+        <div class="header">
+            <div class="header-left">
+                <div class="header-icon">🎬</div>
+                <h2>FetchPix</h2>
+            </div>
+            <!-- 状态指示器 -->
+            <div class="status-section" id="statusSection">
+                <div class="status-dot"></div>
+                <span class="status-text" id="statusText">就绪</span>
+            </div>
+        </div>
+
+    <!-- Tab导航 -->
+    <div class="tab-nav">
+        <button class="tab-btn active" data-tab="record">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/>
+                <circle cx="12" cy="12" r="4" fill="currentColor"/>
+            </svg>
+            录制
+        </button>
+        <button class="tab-btn" data-tab="config">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51v-.09a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            配置
+            <span class="config-badge" id="configBadge" style="font-size: 10px; padding: 1px 6px;">0</span>
+        </button>
+    </div>
+
+    <!-- Tab内容：录制 -->
+    <div class="tab-content active" id="tab-record">
+
+        <!-- 输入框 -->
+        <div class="input-section">
+            <input type="text" class="input-field" placeholder="输入报告标题..." id="bugTitle">
+        </div>
+
+    <!-- 第一组：录制控制 -->
+    <div class="button-group">
+        <div class="group-label">🎬 录制控制</div>
+        <div class="button-grid single">
+            <button class="btn btn-primary" id="toggleRecord">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <circle cx="12" cy="12" r="4" fill="currentColor"/>
+                </svg>
+                开始记录步骤
+            </button>
+        </div>
+    </div>
+
+    <!-- 第二组：内容管理 -->
+    <div class="button-group">
+        <div class="group-label">📷 内容管理</div>
+        <div class="button-grid">
+            <button class="btn btn-secondary" id="captureScreenshot">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                    <circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/>
+                    <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                截取页面
+            </button>
+            <button class="btn btn-warning" id="clearData">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                    <line x1="10" y1="11" x2="10" y2="17"/>
+                    <line x1="14" y1="11" x2="14" y2="17"/>
+                </svg>
+                清除数据
+            </button>
+        </div>
+    </div>
+
+    <!-- 第三组：报告生成 -->
+        <div class="button-group">
+            <div class="group-label">📄 报告操作</div>
+            <div class="button-grid">
+                <button class="btn btn-secondary" id="generateReport">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                        <polyline points="10 9 9 9 8 9"/>
+                    </svg>
+                    更新预览
+                </button>
+                <button class="btn btn-tertiary" id="copyReport">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                    </svg>
+                    复制报告
+                </button>
+            </div>
+        </div>
+
+        <!-- 预览区域 -->
+        <div class="preview-section">
+            <h3>报告预览</h3>
+            <div class="report-content" id="reportPreview">
+                <p><strong>1. 操作步骤</strong></p>
+                <p>等待记录操作...</p>
+                <p style="margin-top: 12px;"><strong>2. 接口日志</strong></p>
+                <p>等待网络请求...</p>
+                <p style="margin-top: 12px;"><strong>3. 截图</strong></p>
+                <p>暂无截图</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab内容：配置 -->
+    <div class="tab-content" id="tab-config">
+        <div class="config-options-full">
+            <label class="checkbox-item">
+                <div class="checkbox-icon static">📁</div>
+                <span class="checkbox-label">
+                    <span class="checkbox-title">过滤静态文件与媒体</span>
+                    <span class="checkbox-desc">去除样式 CSS / 图片 / 字体 / 媒体等无逻辑包</span>
+                </span>
+                <input type="checkbox" class="checkbox-input" data-filter="static">
+            </label>
+            <label class="checkbox-item">
+                <div class="checkbox-icon tracking">📊</div>
+                <span class="checkbox-label">
+                    <span class="checkbox-title">过滤监控与追踪服务</span>
+                    <span class="checkbox-desc">自动拦截 Google Analytics / Sentry 等埋点干扰</span>
+                </span>
+                <input type="checkbox" class="checkbox-input" data-filter="tracking">
+            </label>
+            <label class="checkbox-item">
+                <div class="checkbox-icon options">🔗</div>
+                <span class="checkbox-label">
+                    <span class="checkbox-title">过滤 OPTIONS 预检请求</span>
+                    <span class="checkbox-desc">Playwright 回放会自动处理跨域，无须冗余收载</span>
+                </span>
+                <input type="checkbox" class="checkbox-input" data-filter="options">
+            </label>
+            <label class="checkbox-item">
+                <div class="checkbox-icon hmr">🔥</div>
+                <span class="checkbox-label">
+                    <span class="checkbox-title">过滤热更新热诊断流量</span>
+                    <span class="checkbox-desc">滤除 WebSockets / Vite / Webpack HMR 调试干扰</span>
+                </span>
+                <input type="checkbox" class="checkbox-input" data-filter="hmr">
+            </label>
+        </div>
+    </div>
+    <script>
+        // 简单的交互演示
+        const toggleBtn = document.getElementById('toggleRecord');
+        const statusSection = document.getElementById('statusSection');
+        const statusText = document.getElementById('statusText');
+        let isRecording = false;
+
+        toggleBtn.addEventListener('click', function() {
+            isRecording = !isRecording;
+            if (isRecording) {
+                statusSection.classList.add('recording');
+                statusText.textContent = '录制中';
+                toggleBtn.classList.remove('btn-primary');
+                toggleBtn.classList.add('btn-danger');
+                toggleBtn.innerHTML = `
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="6" y="6" width="12" height="12" rx="1" ry="1"/>
+                    </svg>
+                    停止记录步骤
+                `;
+            } else {
+                statusSection.classList.remove('recording');
+                statusText.textContent = '就绪';
+                toggleBtn.classList.remove('btn-danger');
+                toggleBtn.classList.add('btn-primary');
+                toggleBtn.innerHTML = `
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <circle cx="12" cy="12" r="4" fill="currentColor"/>
+                    </svg>
+                    开始记录步骤
+                `;
+            }
+        });
+
+        // 其他按钮点击反馈
+        document.querySelectorAll('.btn').forEach(btn => {
+            if (btn.id !== 'toggleRecord') {
+                btn.addEventListener('click', function() {
+                    const originalText = this.innerHTML;
+                    this.innerHTML = `
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                        已执行
+                    `;
+                    setTimeout(() => {
+                        this.innerHTML = originalText;
+                    }, 1000);
+                });
+            }
+        });
+
+        // Tab切换功能
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+        const configBadge = document.getElementById('configBadge');
+        const checkboxes = document.querySelectorAll('.checkbox-input');
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const tabId = this.getAttribute('data-tab');
+
+                // 更新按钮状态
+                tabBtns.forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+
+                // 更新内容显示
+                tabContents.forEach(content => content.classList.remove('active'));
+                document.getElementById(`tab-${tabId}`).classList.add('active');
+            });
+        });
+
+        // 更新配置计数
+        function updateConfigBadge() {
+            const checkedCount = document.querySelectorAll('.checkbox-input:checked').length;
+            configBadge.textContent = checkedCount;
+        }
+
+        // 监听复选框变化
+        checkboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', updateConfigBadge);
+        });
+    </script>
+    </div>
+</body>
+</html>

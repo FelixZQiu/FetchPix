@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FetchPix</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <div class="header-icon">🎬</div>
+        <h2>FetchPix</h2>
+      </div>
+      <div class="status-section" id="statusSection">
+        <div class="status-dot"></div>
+        <span class="status-text" id="status">就绪</span>
+      </div>
+    </div>
+
+    <div class="quick-actions">
+      <button id="toggleRecord" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <circle cx="12" cy="12" r="4" fill="currentColor"/>
+        </svg>
+        开始记录
+      </button>
+      <button id="captureScreenshot" class="btn btn-secondary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <polyline points="21 15 16 10 5 21"/>
+        </svg>
+        截取页面
+      </button>
+      <button id="clearData" class="btn btn-warning">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+        </svg>
+        清除数据
+      </button>
+    </div>
+
+    <div class="tab-nav">
+      <button class="tab-btn active" data-tab="report">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+        </svg>
+        报告
+      </button>
+      <button class="tab-btn" data-tab="config">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51v-.09a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        配置
+        <span class="config-badge" id="configBadge">0</span>
+      </button>
+    </div>
+
+    <div class="tab-content active" id="tab-report">
+      <div class="report-full-view">
+        <div class="report-header">
+          <h3>📋 报告详情</h3>
+          <div class="report-actions">
+            <button id="generateReport" class="btn btn-secondary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+                <polyline points="10 9 9 9 8 9"/>
+              </svg>
+              更新预览
+            </button>
+            <button id="copyReport" class="btn btn-tertiary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              复制报告
+            </button>
+          </div>
+        </div>
+        <div id="reportPreview" class="report-content-full">等待生成...</div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-config">
+      <div class="config-options-full">
+        <label class="checkbox-item">
+          <div class="checkbox-icon static">📁</div>
+          <span class="checkbox-label">
+            <span class="checkbox-title">过滤静态文件与媒体</span>
+            <span class="checkbox-desc">去除样式 CSS / 图片 / 字体 / 媒体等无逻辑包</span>
+          </span>
+          <input type="checkbox" class="checkbox-input" data-filter="static">
+        </label>
+        <label class="checkbox-item">
+          <div class="checkbox-icon tracking">📊</div>
+          <span class="checkbox-label">
+            <span class="checkbox-title">过滤监控与追踪服务</span>
+            <span class="checkbox-desc">自动拦截 Google Analytics / Sentry 等埋点干扰</span>
+          </span>
+          <input type="checkbox" class="checkbox-input" data-filter="tracking">
+        </label>
+        <label class="checkbox-item">
+          <div class="checkbox-icon options">🔗</div>
+          <span class="checkbox-label">
+            <span class="checkbox-title">过滤 OPTIONS 预检请求</span>
+            <span class="checkbox-desc">Playwright 回放会自动处理跨域，无须冗余收载</span>
+          </span>
+          <input type="checkbox" class="checkbox-input" data-filter="options">
+        </label>
+        <label class="checkbox-item">
+          <div class="checkbox-icon hmr">🔥</div>
+          <span class="checkbox-label">
+            <span class="checkbox-title">过滤热更新热诊断流量</span>
+            <span class="checkbox-desc">滤除 WebSockets / Vite / Webpack HMR 调试干扰</span>
+          </span>
+          <input type="checkbox" class="checkbox-input" data-filter="hmr">
+        </label>
+      </div>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
