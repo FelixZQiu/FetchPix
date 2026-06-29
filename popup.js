@@ -18,13 +18,34 @@ document.addEventListener("DOMContentLoaded", function() {
   var isRecording = false;
 
   // ===== 初始化 =====
-  chrome.storage.local.get(["isRecording", "steps", "logs", "screenshots"], function(result) {
+  chrome.storage.local.get(["isRecording", "steps", "logs", "screenshots", "filterConfig"], function(result) {
     isRecording = !!result.isRecording;
 
     console.log("[FetchPix Popup] 初始化, isRecording =", isRecording,
       ", steps =", (result.steps || []).length,
       ", logs =", (result.logs || []).length,
       ", screenshots =", (result.screenshots || []).length);
+
+    // 加载过滤配置
+    var defaultConfig = {
+      filterStatic: false,
+      filterTracking: false,
+      filterOptions: false,
+      filterHMR: false
+    };
+    var savedConfig = result.filterConfig || defaultConfig;
+    
+    // 恢复复选框状态
+    checkboxes.forEach(function(checkbox) {
+      var filterKey = checkbox.getAttribute("data-filter");
+      switch (filterKey) {
+        case "static": checkbox.checked = savedConfig.filterStatic; break;
+        case "tracking": checkbox.checked = savedConfig.filterTracking; break;
+        case "options": checkbox.checked = savedConfig.filterOptions; break;
+        case "hmr": checkbox.checked = savedConfig.filterHMR; break;
+      }
+    });
+    updateConfigBadge();
 
     if ((result.steps && result.steps.length > 0) ||
         (result.logs && result.logs.length > 0) ||
@@ -151,6 +172,30 @@ document.addEventListener("DOMContentLoaded", function() {
     });
   });
 
+  // ===== 保存配置 =====
+  function saveFilterConfig() {
+    var config = {
+      filterStatic: false,
+      filterTracking: false,
+      filterOptions: false,
+      filterHMR: false
+    };
+    
+    checkboxes.forEach(function(checkbox) {
+      var filterKey = checkbox.getAttribute("data-filter");
+      switch (filterKey) {
+        case "static": config.filterStatic = checkbox.checked; break;
+        case "tracking": config.filterTracking = checkbox.checked; break;
+        case "options": config.filterOptions = checkbox.checked; break;
+        case "hmr": config.filterHMR = checkbox.checked; break;
+      }
+    });
+    
+    chrome.storage.local.set({ filterConfig: config }, function() {
+      console.log("[FetchPix] 过滤配置已保存:", config);
+    });
+  }
+
   // ===== 更新配置计数 =====
   function updateConfigBadge() {
     var checkedCount = document.querySelectorAll(".checkbox-input:checked").length;
@@ -158,7 +203,10 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   checkboxes.forEach(function(checkbox) {
-    checkbox.addEventListener("change", updateConfigBadge);
+    checkbox.addEventListener("change", function() {
+      updateConfigBadge();
+      saveFilterConfig();
+    });
   });
 
   // ===== UI 状态 =====
@@ -195,8 +243,8 @@ document.addEventListener("DOMContentLoaded", function() {
 
     var h = "";
 
-    // ----- 1. 操作步骤 -----
-    h += "<p><strong>1. 操作步骤</strong></p>";
+    // ----- 一. 操作步骤 -----
+    h += "<p><strong>一. 操作步骤</strong></p>";
     if (steps.length === 0) {
       h += '<p style="color:#999;">无记录步骤</p>';
     } else {
@@ -221,8 +269,8 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     }
 
-    // ----- 2. 接口日志（cURL + 响应体 配对）-----
-    h += "<p><strong>2. 接口日志</strong></p>";
+    // ----- 二. 接口日志（cURL + 响应体 配对）-----
+    h += "<p><strong>二. 接口日志</strong></p>";
 
     var filteredLogs = logs.filter(function(l) {
       return l.url && l.url.indexOf("chrome-extension") === -1 &&
@@ -289,8 +337,8 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     }
 
-    // ----- 3. 截图 -----
-    h += "<p><strong>3. 截图</strong></p>";
+    // ----- 三. 截图 -----
+    h += "<p><strong>三. 截图</strong></p>";
     if (screenshots.length === 0) {
       h += '<p style="color:#999;">无截图</p>';
     } else {

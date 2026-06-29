@@ -4,8 +4,31 @@
 var pendingResponses = {};   // requestId -> { status, url, mimeType, headers }
 var responseDataChunks = {};  // requestId -> { chunks: [], totalSize }
 var attachedTabs = new Set();
+var filterConfig = {
+  filterStatic: false,
+  filterTracking: false,
+  filterOptions: false,
+  filterHMR: false
+};
 
 console.log("[FetchPix] Background script 已加载");
+
+// ===== 加载过滤配置 =====
+chrome.storage.local.get(["filterConfig"], function(result) {
+  if (result.filterConfig) {
+    filterConfig = result.filterConfig;
+    console.log("[FetchPix] 过滤配置已加载:", filterConfig);
+  }
+});
+
+// ===== 监听配置变化 =====
+
+chrome.storage.onChanged.addListener(function(changes, areaName) {
+  if (areaName === "local" && changes.filterConfig) {
+    filterConfig = changes.filterConfig.newValue;
+    console.log("[FetchPix] 过滤配置已更新:", filterConfig);
+  }
+});
 
 // ===== 消息处理 =====
 
@@ -87,6 +110,13 @@ chrome.debugger.onEvent.addListener(function(source, method, params) {
     if (!req || !req.url) return;
     if (req.url.indexOf("chrome-extension://") === 0 || req.url.indexOf("data:") === 0) return;
 
+    // 检查是否需要过滤这个请求
+    if (shouldFilterRequest(req)) {
+      // 标记这个 requestId 为已过滤
+      responseDataChunks[params.requestId] = { filtered: true };
+      return;
+    }
+
     var curl = generateCurl(req);
     var log = {
       type: "network",
@@ -110,6 +140,12 @@ chrome.debugger.onEvent.addListener(function(source, method, params) {
     if (!resp || !resp.url) return;
     if (resp.url.indexOf("chrome-extension://") === 0 || resp.url.indexOf("data:") === 0) return;
 
+    // 检查是否是已过滤的请求
+    var chunkData = responseDataChunks[params.requestId];
+    if (chunkData && chunkData.filtered) {
+      return;
+    }
+
     pendingResponses[params.requestId] = {
       status: resp.status,
       statusText: resp.statusText || "",
@@ -126,6 +162,13 @@ chrome.debugger.onEvent.addListener(function(source, method, params) {
   // --- 3. 收集响应数据片段（兜底方案）---
   else if (method === "Network.dataReceived") {
     var reqId = params.requestId;
+    
+    // 检查是否是已过滤的请求
+    var chunkData = responseDataChunks[reqId];
+    if (chunkData && chunkData.filtered) {
+      return;
+    }
+    
     if (!responseDataChunks[reqId]) {
       responseDataChunks[reqId] = { chunks: [], encoded: false };
     }
@@ -145,6 +188,13 @@ chrome.debugger.onEvent.addListener(function(source, method, params) {
   else if (method === "Network.loadingFinished") {
     var requestId = params.requestId;
     var tabId = source.tabId;
+
+    // 检查是否是已过滤的请求
+    var cd = responseDataChunks[requestId];
+    if (cd && cd.filtered) {
+      cleanupRequestData(requestId);
+      return;
+    }
 
     if (!attachedTabs.has(tabId)) {
       cleanupRequestData(requestId);
@@ -205,6 +255,14 @@ chrome.debugger.onEvent.addListener(function(source, method, params) {
   // ----- 5. 请求失败 -----
   else if (method === "Network.loadingFailed") {
     var requestId = params.requestId;
+    
+    // 检查是否是已过滤的请求
+    var cd = responseDataChunks[requestId];
+    if (cd && cd.filtered) {
+      cleanupRequestData(requestId);
+      return;
+    }
+    
     var headerInfo = pendingResponses[requestId];
 
     if (headerInfo) {
@@ -292,6 +350,74 @@ function generateCurl(request) {
   }
 
   return parts.join(" \\\n  ");
+}
+
+// ===== 请求过滤函数 =====
+
+function shouldFilterRequest(requestData) {
+  var url = requestData.url || "";
+  var method = requestData.method || "";
+  
+  // 过滤 OPTIONS 预检请求
+  if (filterConfig.filterOptions && method.toUpperCase() === "OPTIONS") {
+    console.log("[FetchPix] 过滤 OPTIONS 请求:", url);
+    return true;
+  }
+  
+  // 过滤静态文件与媒体
+  if (filterConfig.filterStatic) {
+    // 静态文件扩展名
+    var staticExtensions = [
+      ".css", ".js", ".jpg", ".jpeg", ".png", ".gif", ".svg", ".webp", ".ico", ".woff", ".woff2", ".ttf", ".eot",
+      ".mp3", ".mp4", ".webm", ".ogg", ".wav", ".avi", ".mov", ".pdf", ".doc", ".docx", ".xls", ".xlsx",
+      ".zip", ".rar", ".tar", ".gz", ".7z"
+    ];
+    
+    // 提取URL路径部分（去除查询参数和hash）
+    var urlPath = url.split('?')[0].split('#')[0].toLowerCase();
+    
+    // 检查路径是否以静态文件扩展名结尾
+    for (var i = 0; i < staticExtensions.length; i++) {
+      if (urlPath.endsWith(staticExtensions[i])) {
+        console.log("[FetchPix] 过滤静态文件:", url);
+        return true;
+      }
+    }
+  }
+  
+  // 过滤监控与追踪服务
+  if (filterConfig.filterTracking) {
+    var trackingPatterns = [
+      "google-analytics.com", "googletagmanager.com", "analytics.", "tracking.", 
+      "sentry.io", "sentry.", "stats.", "metrics.", "datadoghq.", "newrelic.",
+      "segment.com", "amplitude.com", "mixpanel.com", "hotjar.com", "fullstory.com",
+      "loggly.com", "logrocket.com", "track", "beacon", "collect"
+    ];
+    
+    for (var j = 0; j < trackingPatterns.length; j++) {
+      if (url.toLowerCase().indexOf(trackingPatterns[j]) !== -1) {
+        console.log("[FetchPix] 过滤追踪服务:", url);
+        return true;
+      }
+    }
+  }
+  
+  // 过滤热更新与诊断流量
+  if (filterConfig.filterHMR) {
+    var hmrPatterns = [
+      "ws://", "wss://", "hot-update", "webpack", "vite", "hmr",
+      "sockjs-node", "socket", "livereload"
+    ];
+    
+    for (var k = 0; k < hmrPatterns.length; k++) {
+      if (url.toLowerCase().indexOf(hmrPatterns[k]) !== -1) {
+        console.log("[FetchPix] 过滤热更新流量:", url);
+        return true;
+      }
+    }
+  }
+  
+  return false;
 }
 
 // ===== 保存日志 =====
