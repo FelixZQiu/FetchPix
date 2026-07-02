@@ -1,0 +1,125 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FetchPix - 报告编辑器</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <!-- 顶部操作栏 -->
+  <header class="editor-header">
+    <div class="editor-header-left">
+      <div class="editor-logo">📝</div>
+      <div>
+        <h1>FetchPix 报告编辑器</h1>
+        <p class="editor-subtitle" id="editorSubtitle">加载中...</p>
+      </div>
+    </div>
+    <div class="editor-header-actions">
+      <button id="btnDiscard" class="btn btn-ghost" title="清空所有编辑，恢复到自动生成的原始报告">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 6h18"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+        </svg>
+        放弃修改
+      </button>
+      <button id="btnSaveClose" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+          <polyline points="17 21 17 13 7 13 7 21"/>
+          <polyline points="7 3 7 8 15 8"/>
+        </svg>
+        保存并关闭
+      </button>
+      <button id="btnClose" class="btn btn-icon" title="保存并关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 工具栏 -->
+  <div class="toolbar" id="toolbar">
+    <div class="toolbar-group">
+      <button class="tb-btn" data-cmd="bold" title="粗体 (Ctrl+B)">
+        <strong>B</strong>
+      </button>
+      <button class="tb-btn" data-cmd="italic" title="斜体 (Ctrl+I)">
+        <em>I</em>
+      </button>
+      <button class="tb-btn" data-cmd="underline" title="下划线 (Ctrl+U)">
+        <u>U</u>
+      </button>
+      <button class="tb-btn" data-cmd="strikeThrough" title="删除线">
+        <s>S</s>
+      </button>
+    </div>
+    <div class="toolbar-sep"></div>
+    <div class="toolbar-group">
+      <button class="tb-btn" data-cmd="formatBlock" data-arg="H2" title="标题">H</button>
+      <button class="tb-btn" data-cmd="formatBlock" data-arg="H3" title="副标题">h3</button>
+      <button class="tb-btn" data-cmd="formatBlock" data-arg="P" title="正文">P</button>
+    </div>
+    <div class="toolbar-sep"></div>
+    <div class="toolbar-group">
+      <button class="tb-btn" data-cmd="insertUnorderedList" title="无序列表">•</button>
+      <button class="tb-btn" data-cmd="insertOrderedList" title="有序列表">1.</button>
+      <button class="tb-btn" data-cmd="formatBlock" data-arg="BLOCKQUOTE" title="引用">"</button>
+      <button class="tb-btn" data-cmd="formatBlock" data-arg="PRE" title="代码块">&lt;/&gt;</button>
+    </div>
+    <div class="toolbar-sep"></div>
+    <div class="toolbar-group">
+      <button class="tb-btn" data-cmd="createLink" title="插入链接">🔗</button>
+      <button class="tb-btn" data-cmd="removeFormat" title="清除格式">✕</button>
+    </div>
+    <div class="toolbar-sep"></div>
+    <div class="toolbar-group toolbar-meta">
+      <span class="meta-item" id="metaStepCount">步骤 0</span>
+      <span class="meta-item" id="metaLogCount">接口 0</span>
+      <span class="meta-item" id="metaShotCount">截图 0</span>
+    </div>
+  </div>
+
+  <!-- 主内容区:左侧编辑器 + 右侧大纲 -->
+  <main class="editor-main">
+    <section class="editor-canvas">
+      <div class="editor-doc" id="editorDoc" contenteditable="true" spellcheck="false">
+        <!-- 由 editor.js 渲染 -->
+      </div>
+    </section>
+
+    <aside class="editor-outline" id="editorOutline">
+      <h3>📋 大纲</h3>
+      <ol id="outlineSteps"></ol>
+      <h3 style="margin-top:18px;">🌐 接口</h3>
+      <ol id="outlineLogs"></ol>
+      <h3 style="margin-top:18px;">📷 截图</h3>
+      <ol id="outlineShots"></ol>
+    </aside>
+  </main>
+
+  <!-- 状态栏 -->
+  <footer class="editor-status" id="editorStatus">
+    <span id="statusLeft">就绪</span>
+    <span id="statusRight"></span>
+  </footer>
+
+  <!-- 确认弹窗 -->
+  <div class="modal-mask" id="modalMask" hidden>
+    <div class="modal">
+      <h3 id="modalTitle">确认操作</h3>
+      <p id="modalMessage">...</p>
+      <div class="modal-actions">
+        <button id="modalCancel" class="btn btn-ghost">取消</button>
+        <button id="modalConfirm" class="btn btn-danger">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="editor.js"></script>
+</body>
+</html>
