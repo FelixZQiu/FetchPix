@@ -18,7 +18,48 @@ document.addEventListener("DOMContentLoaded", function() {
   var isRecording = false;
 
   // ===== 初始化 =====
-  chrome.storage.local.get(["isRecording", "steps", "logs", "screenshots", "filterConfig"], function(result) {
+  // 事件委托：处理接口卡片的展开/收起和复制按钮
+  previewDiv.addEventListener("click", function(e) {
+    // 处理复制按钮
+    var copyBtn = e.target.closest(".api-copy-btn");
+    if (copyBtn) {
+      e.stopPropagation();
+      var curl = copyBtn.getAttribute("data-curl") || "";
+      var response = copyBtn.getAttribute("data-response") || "";
+      var textToCopy = "# cURL\n" + curl + "\n\n# Response\n" + response;
+
+      navigator.clipboard.writeText(textToCopy).then(function() {
+        copyBtn.textContent = "已复制";
+        copyBtn.classList.add("copied");
+        setTimeout(function() {
+          copyBtn.textContent = "复制";
+          copyBtn.classList.remove("copied");
+        }, 1500);
+      }).catch(function() {
+        copyBtn.textContent = "失败";
+        setTimeout(function() {
+          copyBtn.textContent = "复制";
+        }, 1500);
+      });
+      return;
+    }
+
+    // 处理展开/收起
+    var header = e.target.closest(".api-card-header");
+    if (!header) return;
+    var card = header.closest(".api-card");
+    if (!card) return;
+    var body = card.querySelector(".api-card-body");
+    if (!body) return;
+
+    var isHidden = body.style.display === "none" || !body.style.display;
+    body.style.display = isHidden ? "block" : "none";
+
+    var toggle = header.querySelector(".api-toggle");
+    if (toggle) toggle.textContent = isHidden ? "▲" : "▼";
+  });
+
+  chrome.storage.local.get(["isRecording", "steps", "logs", "screenshots", "filterConfig", "reportDraft"], function(result) {
     isRecording = !!result.isRecording;
 
     console.log("[FetchPix Popup] 初始化, isRecording =", isRecording,
@@ -124,6 +165,15 @@ document.addEventListener("DOMContentLoaded", function() {
     statusDiv.innerText = "预览已更新";
     setTimeout(updateUI, 2000);
   });
+
+  // ===== 编辑报告 =====
+  var editBtn = document.getElementById("editReport");
+  if (editBtn) {
+    editBtn.addEventListener("click", function() {
+      // 在新标签页打开编辑器
+      chrome.tabs.create({ url: chrome.runtime.getURL("editor.html") });
+    });
+  }
 
   function refreshPreview() {
     chrome.storage.local.get(["steps", "logs", "screenshots"], function(data) {
@@ -240,6 +290,18 @@ document.addEventListener("DOMContentLoaded", function() {
     var steps = data.steps || [];
     var logs = data.logs || [];
     var screenshots = data.screenshots || [];
+    var draft = data.reportDraft || {};
+
+    // 应用编辑器草稿的过滤
+    if (draft.deletedStepIds && draft.deletedStepIds.length > 0) {
+      steps = steps.filter(function(s) { return draft.deletedStepIds.indexOf(s._localId) === -1; });
+    }
+    if (draft.deletedShotIds && draft.deletedShotIds.length > 0) {
+      screenshots = screenshots.filter(function(s) { return draft.deletedShotIds.indexOf(s._localId) === -1; });
+    }
+    if (draft.hiddenLogIds && draft.hiddenLogIds.length > 0) {
+      logs = logs.filter(function(l) { return draft.hiddenLogIds.indexOf(l.requestId) === -1; });
+    }
 
     var h = "";
 
@@ -269,7 +331,7 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     }
 
-    // ----- 二. 接口日志（cURL + 响应体 配对）-----
+    // ----- 二. 接口日志（可展开卡片）-----
     h += "<p><strong>二. 接口日志</strong></p>";
 
     var filteredLogs = logs.filter(function(l) {
@@ -299,42 +361,90 @@ document.addEventListener("DOMContentLoaded", function() {
     if (order.length === 0) {
       h += '<p style="color:#999;">无接口日志</p>';
     } else {
+      h += '<div class="api-list">';
       for (var oi = 0; oi < order.length; oi++) {
         var reqId = order[oi];
         var req = requestMap[reqId];
         var resp = responseMap[reqId];
 
-        h += '<div style="border:1px solid #ddd; border-radius:4px; margin-bottom:10px; padding:8px; background:#fafafa;">';
-
-        var method = req ? req.method : "";
+        var method = req ? req.method : "GET";
         var url = req ? req.url : (resp ? resp.url : "");
-        h += "<p style='margin:0 0 5px; font-weight:bold; word-break:break-all;'>" +
-            (oi + 1) + ". " + method + " " + esc(url) + "</p>";
+        var status = resp ? resp.status : 0;
+        var statusText = resp ? (resp.statusText || "") : "";
+        var timestamp = resp ? resp.timestamp : (req ? req.timestamp : "");
 
-        // cURL 块
-        if (req && req.curl) {
-          h += "<p style='margin:5px 0 2px; color:#666; font-weight:bold;'>cURL:</p>";
-          h += "<pre class='curl-block'>" + esc(req.curl) + "</pre>";
+        // 方法颜色
+        var methodColor = {
+          "GET": "#10b981", "POST": "#3b82f6", "PUT": "#f59e0b",
+          "DELETE": "#ef4444", "PATCH": "#8b5cf6"
+        }[method] || "#64748b";
+
+        // 状态颜色
+        var statusColor = status >= 200 && status < 300 ? "#10b981" :
+                         status >= 300 && status < 400 ? "#f59e0b" : "#ef4444";
+
+        // 格式化时间
+        var timeStr = "";
+        if (timestamp) {
+          try {
+            var d = new Date(timestamp);
+            timeStr = d.getFullYear() + "-" +
+              String(d.getMonth() + 1).padStart(2, "0") + "-" +
+              String(d.getDate()).padStart(2, "0") + " " +
+              String(d.getHours()).padStart(2, "0") + ":" +
+              String(d.getMinutes()).padStart(2, "0") + ":" +
+              String(d.getSeconds()).padStart(2, "0");
+          } catch(e) { timeStr = timestamp; }
         }
 
-        // 响应块
-        if (resp) {
-          var sc = resp.status < 400 ? "#28a745" : "#dc3545";
-          var st = resp.statusText ? " " + resp.statusText : "";
-          h += "<p style='margin:5px 0 2px; color:#666; font-weight:bold;'>响应结果 (" +
-              "<span style='color:" + sc + "; font-weight:bold;'>" + resp.status + st + "</span>):</p>";
+        var cardId = "api-card-" + oi;
+        var curlData = req && req.curl ? req.curl : "";
+        var responseData = (resp && resp.body && String(resp.body).trim()) ? resp.body : "";
 
-          if (resp.body && String(resp.body).trim()) {
-            h += "<pre class='resp-block' style='border-left-color:" + sc + ";'>" + esc(resp.body) + "</pre>";
-          } else {
-            h += "<p style='color:#e74c3c;'>(响应体为空 — 可能该请求无返回内容或数据已被浏览器释放)</p>";
-          }
+        h += '<div class="api-card">';
+        // 标题行：序号 + 方法标签 + URL + 展开图标
+        h += '<div class="api-card-header">';
+        h += '<span class="api-index">' + (oi + 1) + '</span>';
+        h += '<span class="api-method" style="background:' + methodColor + ';">' + method + '</span>';
+        h += '<span class="api-url">' + esc(url) + '</span>';
+        h += '<span class="api-toggle">▼</span>';
+        h += '</div>';
+        // 副标题行：左侧状态 + 右侧时间
+        h += '<div class="api-card-meta">';
+        h += '<div class="api-meta-left">';
+        h += '<span class="api-status" style="color:' + statusColor + ';">' + status + ' ' + esc(statusText) + '</span>';
+        h += '</div>';
+        h += '<div class="api-meta-right">';
+        if (timeStr) h += '<span class="api-time">' + timeStr + '</span>';
+        h += '</div>';
+        h += '</div>';
+        // 详情区域（默认隐藏）
+        h += '<div class="api-card-body" id="' + cardId + '">';
+        // cURL
+        if (curlData) {
+          h += '<div class="api-section">';
+          h += '<div class="api-section-title">';
+          h += '<span>cURL 命令</span>';
+          h += '<button class="api-copy-btn" data-copy-type="curl" data-curl="' + escAttr(curlData) + '" data-response="' + escAttr(responseData) + '">复制</button>';
+          h += '</div>';
+          h += '<pre class="api-curl">' + esc(curlData) + '</pre>';
+          h += '</div>';
+        }
+        // 响应
+        h += '<div class="api-section">';
+        h += '<div class="api-section-title">';
+        h += '<span>响应内容</span>';
+        h += '</div>';
+        if (responseData) {
+          h += '<pre class="api-response" style="border-left-color:' + statusColor + ';">' + esc(responseData) + '</pre>';
         } else {
-          h += "<p style='color:#999;'>(暂无响应数据)</p>";
+          h += '<p class="api-empty">(响应体为空)</p>';
         }
-
-        h += "</div>";
+        h += '</div>';
+        h += '</div>'; // end api-card-body
+        h += '</div>'; // end api-card
       }
+      h += '</div>'; // end api-list
     }
 
     // ----- 三. 截图 -----
@@ -359,5 +469,18 @@ document.addEventListener("DOMContentLoaded", function() {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  // HTML 属性转义
+  function escAttr(text) {
+    if (!text) return "";
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\n/g, "&#10;")
+      .replace(/\r/g, "&#13;");
   }
 });

@@ -377,6 +377,17 @@ body {
   box-shadow: 0 6px 20px rgba(249, 115, 22, 0.35);
 }
 
+.btn-edit {
+  background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.25);
+}
+
+.btn-edit:hover {
+  background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+  box-shadow: 0 6px 20px rgba(139, 92, 246, 0.35);
+}
+
 .report-full-view {
   display: flex;
   flex-direction: column;
@@ -504,6 +515,188 @@ body {
   background: #f8fafc;
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+/* ===== 接口日志卡片 ===== */
+.api-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.api-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: white;
+  overflow: hidden;
+}
+
+.api-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  background: #f8fafc;
+  transition: background 0.15s;
+}
+
+.api-card-header:hover {
+  background: #f1f5f9;
+}
+
+.api-index {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e2e8f0;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.api-method {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: white;
+  text-transform: uppercase;
+}
+
+.api-url {
+  flex: 1;
+  font-size: 13px;
+  color: #1e293b;
+  word-break: break-all;
+  word-wrap: break-word;
+}
+
+.api-toggle {
+  flex-shrink: 0;
+  color: #94a3b8;
+  font-size: 12px;
+  transition: transform 0.2s;
+}
+
+.api-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: #fff;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.api-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.api-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.api-status {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.api-time {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.api-card-body {
+  display: none;
+  padding: 12px;
+  background: #fafbfc;
+}
+
+.api-section {
+  margin-bottom: 10px;
+  position: relative;
+}
+
+.api-section:last-child {
+  margin-bottom: 0;
+}
+
+.api-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.api-section-title span:first-child {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.api-copy-btn {
+  padding: 2px 8px;
+  background: #e2e8f0;
+  border: none;
+  border-radius: 4px;
+  font-size: 10px;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.api-copy-btn:hover {
+  background: #3b82f6;
+  color: white;
+}
+
+.api-copy-btn.copied {
+  background: #10b981;
+  color: white;
+}
+
+.api-curl,
+.api-response {
+  margin: 0;
+  padding: 10px;
+  background: #1e293b;
+  color: #e2e8f0;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  border-left: 3px solid #64748b;
+}
+
+.api-response {
+  background: #f8fafc;
+  color: #334155;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.api-empty {
+  margin: 0;
+  padding: 10px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+  font-style: italic;
 }
 
 .checkbox-icon {
