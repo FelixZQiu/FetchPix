@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -7,6 +7,12 @@
   <link rel="stylesheet" href="editor.css">
 </head>
 <body>
+  <!-- 加载状态 -->
+  <div id="loadingState" style="position:fixed;top:0;left:0;right:0;bottom:0;background:#f5f7fb;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;z-index:9999;">
+    <div style="font-size:32px;">📝</div>
+    <div style="color:#64748b;font-size:14px;">FetchPix 编辑器加载中...</div>
+  </div>
+
   <!-- 顶部操作栏 -->
   <header class="editor-header">
     <div class="editor-header-left">
@@ -33,7 +39,7 @@
         </svg>
         保存并关闭
       </button>
-      <button id="btnClose" class="btn btn-icon" title="保存并关闭">
+      <button id="btnClose" class="btn btn-icon" title="关闭">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="18" y1="6" x2="6" y2="18"/>
           <line x1="6" y1="6" x2="18" y2="18"/>
@@ -82,6 +88,14 @@
       <span class="meta-item" id="metaLogCount">接口 0</span>
       <span class="meta-item" id="metaShotCount">截图 0</span>
     </div>
+    <div class="toolbar-sep"></div>
+    <div class="toolbar-group">
+      <button class="tb-btn" id="outlineToggleBtn" title="隐藏大纲">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px;">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </button>
+    </div>
   </div>
 
   <!-- 主内容区:左侧编辑器 + 右侧大纲 -->
@@ -92,13 +106,16 @@
       </div>
     </section>
 
+    <div class="outline-resize-handle" id="outlineResizeHandle" title="拖拽调整宽度"></div>
     <aside class="editor-outline" id="editorOutline">
-      <h3>📋 大纲</h3>
-      <ol id="outlineSteps"></ol>
-      <h3 style="margin-top:18px;">🌐 接口</h3>
-      <ol id="outlineLogs"></ol>
-      <h3 style="margin-top:18px;">📷 截图</h3>
-      <ol id="outlineShots"></ol>
+      <div class="outline-content">
+        <h3>📋 大纲</h3>
+        <ol id="outlineSteps"></ol>
+        <h3 style="margin-top:18px;">🌐 接口</h3>
+        <ol id="outlineLogs"></ol>
+        <h3 style="margin-top:18px;">📷 截图</h3>
+        <ol id="outlineShots"></ol>
+      </div>
     </aside>
   </main>
 

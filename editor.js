@@ -27,6 +27,17 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
   }
+  function escAttr(s) {
+    if (!s) return "";
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\n/g, "&#10;")
+      .replace(/\r/g, "&#13;");
+  }
   function truncate(s, n) {
     if (!s) return "";
     s = String(s);
@@ -63,6 +74,10 @@
   // ===== Load data =====
   function loadData(cb) {
     chrome.storage.local.get(["steps", "logs", "screenshots", "reportDraft"], function(data) {
+      if (chrome.runtime.lastError) {
+        console.error("[FetchPix Editor] storage 加载失败:", chrome.runtime.lastError.message);
+        // 即使失败也继续，显示空内容
+      }
       var draft = data.reportDraft || {};
       state.freeText = (draft.freeText != null) ? draft.freeText : "";
       state.deletedStepIds = draft.deletedStepIds || [];
@@ -134,7 +149,7 @@
 
     // 接口
     var visibleCount = state.logs.filter(function(l) { return !l.hidden; }).length;
-    html += '<h2 class="section-title">🌐 接口日志 <span class="section-count">' + visibleCount + " / " + state.logs.length + " 步骤</span></h2>";
+    html += '<h2 class="section-title">🌐 接口日志 <span class="section-count">' + visibleCount + " / " + state.logs.length + " 接口</span></h2>";
     if (state.logs.length === 0) {
       html += '<p style="color:#94a3b8;font-style:italic;padding:8px 0;">暂无接口日志</p>';
     } else {
@@ -153,6 +168,7 @@
 
     doc.innerHTML = html;
     bindFreeTextEvents();
+    bindInlineEditEvents();
     updateMeta();
     renderOutline();
     updateSubtitle();
@@ -170,14 +186,14 @@
     var label = step.tagNameCn || step.tagName || "元素";
     var mainLine = "";
     if (step.type === "click") {
-      mainLine = typeLabel + ' <span class="step-text">' + esc(label) + "</span>";
+      mainLine = typeLabel + ' <span class="step-text editable-label" data-step-id="' + esc(step._localId) + '" data-field="tagNameCn" contenteditable="true">' + esc(label) + "</span>";
       if (step.text) mainLine += ' <span class="step-value">"' + esc(step.text) + '"</span>';
     } else if (step.type === "input") {
-      mainLine = '<span class="step-text">' + esc(label) + "</span> 输入: <span class="step-value">" + esc(step.value || "") + "</span>";
+      mainLine = '<span class="step-text editable-label" data-step-id="' + esc(step._localId) + '" data-field="tagNameCn" contenteditable="true">' + esc(label) + "</span> \u8F93\u5165: <span class=\"step-value\">" + esc(step.value || "") + "</span>";
     } else if (step.type === "select") {
-      mainLine = '选择 <span class="step-text">' + esc(label) + "</span>: <span class="step-value">" + esc(step.value || "") + "</span>";
+      mainLine = '\u9009\u62E9 <span class="step-text editable-label" data-step-id="' + esc(step._localId) + '" data-field="tagNameCn" contenteditable="true">' + esc(label) + "</span>: <span class=\"step-value\">" + esc(step.value || "") + "</span>";
     } else if (step.type === "toggle") {
-      mainLine = '<span class="step-text">' + esc(step.value || "") + "</span> " + esc(label);
+      mainLine = '<span class="step-text editable-label" data-step-id="' + esc(step._localId) + '" data-field="tagNameCn" contenteditable="true">' + esc(label) + "</span> " + esc(step.value || "");
     }
 
     var metaHtml = "";
@@ -185,7 +201,7 @@
     if (step.name) metaHtml += '<span class="meta-tag">name=' + esc(step.name) + "</span>";
     if (step.xpath && step.xpath !== "N/A") metaHtml += '<span class="meta-tag" title="' + esc(step.xpath) + '">XPath</span>';
     if (step.timestamp) {
-      metaHtml += '<span class="meta-tag step-time" title="' + esc(formatTimeFull(new Date(step.timestamp))) + '">🕐 ' + esc(formatRelative(step.timestamp)) + "</span>";
+      metaHtml += '<span class="meta-tag step-time">' + esc(formatTimeFull(new Date(step.timestamp))) + "</span>";
     }
 
     return '<div class="step-card ' + esc(step.type || "") + '" data-step-id="' + esc(step._localId) + '">' +
@@ -195,8 +211,7 @@
         '<div class="step-meta">' + metaHtml + "</div>" +
       "</div>" +
       '<div class="step-card-actions">' +
-        '<button class="card-action-btn" data-action="edit-step" data-id="' + esc(step._localId) + '" title="编辑">✏️</button>' +
-        '<button class="card-action-btn danger" data-action="delete-step" data-id="' + esc(step._localId) + '" title="删除">🗑</button>' +
+        '<button class="card-action-btn danger" data-action="delete-step" data-id="' + esc(step._localId) + '" title="\u5220\u9664">\uD83D\uDDD1</button>' +
       "</div>" +
     "</div>";
   }
@@ -212,7 +227,6 @@
 
     var cls = ["log-card"];
     if (log.collapsed) cls.push("collapsed");
-    if (log.hidden) cls.push("hidden-log");
 
     return '<div class="' + cls.join(" ") + '" data-log-id="' + esc(log.id) + '">' +
       '<div class="log-card-header" data-action="toggle-log" data-id="' + esc(log.id) + '">' +
@@ -220,17 +234,15 @@
         '<span class="method-chip ' + methodClass(method) + '">' + esc(method) + "</span>" +
         '<span class="log-card-url">' + esc(url) + "</span>" +
         (status ? '<span class="status-badge ' + statusClass(status) + '">' + status + " " + esc(resp.statusText || "") + "</span>" : "") +
-        (req.timestamp ? '<span class="log-card-time" title="' + esc(formatTimeFull(new Date(req.timestamp))) + '">🕐 ' + esc(formatRelative(req.timestamp)) + "</span>" : "") +
+        (req.timestamp ? '<span class="log-card-time">' + esc(formatTimeFull(new Date(req.timestamp))) + "</span>" : "") +
         '<div class="log-card-actions">' +
-          '<button class="card-action-btn" data-action="edit-log" data-id="' + esc(log.id) + '" title="编辑">✏️</button>' +
-          '<button class="card-action-btn" data-action="hide-log" data-id="' + esc(log.id) + '">' + (log.hidden ? "👁" : "🚫") + "</button>" +
           '<button class="card-action-btn danger" data-action="delete-log" data-id="' + esc(log.id) + '" title="删除">🗑</button>' +
         "</div>" +
         '<span class="log-card-toggle">▼</span>' +
       "</div>" +
       '<div class="log-card-body">' +
-        (curl ? '<div class="log-block-label">cURL</div><pre>' + esc(curl) + "</pre>" : "") +
-        (body ? '<div class="log-block-label">R</div><pre>' + esc(body) + "</pre>" : '<p style="color:#94a3b8;font-size:12px;margin:4px 0;">(响应体为空)</p>') +
+        (curl ? '<div class="log-block-row"><span class="log-block-label">cURL</span><button class="log-copy-btn" data-curl="' + escAttr(curl) + '" data-response="' + escAttr(body) + '">复制</button></div><pre>' + esc(curl) + "</pre>" : "") +
+        (body ? '<div class="log-block-label">R</div><pre>' + esc(body) + "</pre>" : "") +
       "</div>" +
     "</div>";
   }
@@ -267,7 +279,8 @@
       olLogs.innerHTML = state.logs.map(function(l) {
         var m = (l.request && l.request.method) || "?";
         var u = l.request ? l.request.url : (l.response ? l.response.url : "");
-        return '<li data-jump-type="log" data-jump-id="' + esc(l.id) + '">' + esc(m + " " + truncate(u, 22)) + "</li>";
+        var displayText = truncate(u, 45);
+        return '<li data-jump-type="log" data-jump-id="' + esc(l.id) + '" title="' + esc(u) + '"><span class="outline-method">' + esc(m) + '</span> ' + esc(displayText) + "</li>";
       }).join("");
     }
 
@@ -309,6 +322,9 @@
       handleCardAction(action, id);
     });
 
+    // 复制按钮
+    doc.addEventListener("click", handleCopyClick);
+
     document.getElementById("editorOutline").addEventListener("click", function(e) {
       var li = e.target.closest("li[data-jump-type]");
       if (!li) return;
@@ -322,6 +338,37 @@
         target.style.background = "rgba(6, 182, 212, 0.1)";
         setTimeout(function() { target.style.background = orig; }, 1000);
       }
+    });
+  }
+
+  // 绑定内联编辑事件（在 render 后调用）
+  function bindInlineEditEvents() {
+    var els = document.querySelectorAll(".editable-label");
+    els.forEach(function(el) {
+      if (el._bound) return;
+      el._bound = true;
+
+      // 使用 MutationObserver 监听 DOM 变化
+      var observer = new MutationObserver(function() {
+        var stepId = el.getAttribute("data-step-id");
+        var field = el.getAttribute("data-field");
+        var newValue = el.textContent.trim();
+        if (stepId && field) {
+          if (!state.editedSteps[stepId]) state.editedSteps[stepId] = {};
+          state.editedSteps[stepId][field] = newValue;
+          var step = state.steps.find(function(s) { return s._localId === stepId; });
+          if (step) step[field] = newValue;
+        }
+      });
+
+      observer.observe(el, { characterData: true, childList: true, subtree: true });
+
+      el.addEventListener("keydown", function(e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          el.blur();
+        }
+      });
     });
   }
 
@@ -349,24 +396,34 @@
       state.logs = state.logs.filter(function(l) { return l.id !== id; });
       render();
       toast("已删除接口");
-    } else if (action === "hide-log") {
-      var hideEl = document.querySelector('[data-log-id="' + id + '"]');
-      if (hideEl) hideEl.classList.toggle("hidden-log");
-      var hideIdx = state.logs.findIndex(function(l) { return l.id === id; });
-      if (hideIdx >= 0) state.logs[hideIdx].hidden = !state.logs[hideIdx].hidden;
     } else if (action === "toggle-log") {
       var tEl = document.querySelector('[data-log-id="' + id + '"]');
       if (tEl) tEl.classList.toggle("collapsed");
       var tIdx = state.logs.findIndex(function(l) { return l.id === id; });
       if (tIdx >= 0) state.logs[tIdx].collapsed = !state.logs[tIdx].collapsed;
-    } else if (action === "edit-log") {
-      openLogEditor(id);
     } else if (action === "delete-shot") {
       state.deletedShotIds.push(id);
       state.shots = state.shots.filter(function(s) { return s._localId !== id; });
       render();
       toast("已删除截图");
     }
+  }
+
+  // 复制按钮点击处理
+  function handleCopyClick(e) {
+    var btn = e.target.closest(".log-copy-btn");
+    if (!btn) return;
+    e.stopPropagation();
+    var curl = btn.getAttribute("data-curl") || "";
+    var response = btn.getAttribute("data-response") || "";
+    var text = "# cURL\n" + curl + "\n\n# Response\n" + response;
+    navigator.clipboard.writeText(text).then(function() {
+      btn.textContent = "已复制";
+      setTimeout(function() { btn.textContent = "复制"; }, 1500);
+    }).catch(function() {
+      btn.textContent = "失败";
+      setTimeout(function() { btn.textContent = "复制"; }, 1500);
+    });
   }
 
   function openStepEditor(localId) {
@@ -524,9 +581,17 @@
 
   // ===== Save / Discard =====
   function saveAndClose() {
+    // 触发所有内联编辑的 blur，确保数据保存
+    document.querySelectorAll(".editable-label").forEach(function(el) {
+      el.blur();
+    });
+
     saveReport();
     toast("已保存,正在关闭...");
-    setTimeout(function() { window.close(); }, 400);
+    setTimeout(function() {
+      chrome.runtime.sendMessage({ action: "openPopup" }).catch(function() {});
+      window.close();
+    }, 400);
   }
 
   function saveReport() {
@@ -543,8 +608,6 @@
     chrome.storage.local.set({ reportDraft: draft }, function() {
       if (chrome.runtime.lastError) {
         console.error("[FetchPix Editor] save failed: " + chrome.runtime.lastError.message);
-      } else {
-        console.log("[FetchPix Editor] saved");
       }
     });
   }
@@ -556,7 +619,10 @@
       state.editedSteps = {}; state.editedLogs = {}; state.freeText = "";
       chrome.storage.local.remove("reportDraft", function() {
         toast("已恢复到原始报告");
-        setTimeout(function() { window.close(); }, 700);
+        setTimeout(function() {
+          chrome.runtime.sendMessage({ action: "openPopup" }).catch(function() {});
+          window.close();
+        }, 700);
       });
     });
   }
@@ -581,6 +647,58 @@
       if (_skipSave) return;
       try { saveReport(); } catch (e) { console.warn("[FetchPix Editor] beforeunload save failed: " + e); }
     });
+
+    // 大纲控制（统一按钮）
+    var outline = document.getElementById("editorOutline");
+    var toggleBtn = document.getElementById("outlineToggleBtn");
+    var resizeHandle = document.getElementById("outlineResizeHandle");
+    var isOutlineVisible = true;
+
+    function updateOutlineButton() {
+      if (isOutlineVisible) {
+        toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>';
+        toggleBtn.title = "隐藏大纲";
+      } else {
+        toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>';
+        toggleBtn.title = "显示大纲";
+      }
+    }
+
+    toggleBtn.addEventListener("click", function() {
+      isOutlineVisible = !isOutlineVisible;
+      outline.classList.toggle("hidden", !isOutlineVisible);
+      updateOutlineButton();
+    });
+
+    // 拖拽调整宽度
+    var isDragging = false;
+    var startX = 0;
+    var startWidth = 0;
+
+    resizeHandle.addEventListener("mousedown", function(e) {
+      isDragging = true;
+      startX = e.clientX;
+      startWidth = outline.offsetWidth;
+      resizeHandle.classList.add("dragging");
+      document.body.style.cursor = "col-resize";
+      document.body.style.userSelect = "none";
+    });
+
+    document.addEventListener("mousemove", function(e) {
+      if (!isDragging) return;
+      var delta = e.clientX - startX;
+      var newWidth = Math.min(Math.max(startWidth + delta, 150), 350);
+      outline.style.width = newWidth + "px";
+    });
+
+    document.addEventListener("mouseup", function() {
+      if (isDragging) {
+        isDragging = false;
+        resizeHandle.classList.remove("dragging");
+        document.body.style.cursor = "";
+        document.body.style.userSelect = "";
+      }
+    });
   }
 
   // ===== Init =====
@@ -591,6 +709,9 @@
       bindEvents();
       refreshToolbarState();
       updateStatus("就绪 · 关闭时自动保存");
+      // 隐藏加载状态
+      var loadingState = document.getElementById("loadingState");
+      if (loadingState) loadingState.style.display = "none";
     });
   }
 

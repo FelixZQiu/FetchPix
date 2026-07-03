@@ -96,6 +96,18 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
         attachedTabs.delete(tabId);
       });
     }
+  } else if (request.action === "openPopup") {
+    // 打开 popup 弹窗
+    chrome.action.openPopup().then(function() {
+      sendResponse({ success: true });
+    }).catch(function(err) {
+      console.error("[FetchPix] openPopup 失败:", err);
+      // fallback: 创建新标签页打开 popup
+      chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") }, function(tab) {
+        sendResponse({ success: true, fallback: true });
+      });
+    });
+    return true;
   }
 });
 

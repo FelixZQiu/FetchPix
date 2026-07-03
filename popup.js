@@ -97,6 +97,18 @@ document.addEventListener("DOMContentLoaded", function() {
     updateUI();
   });
 
+  // ===== 监听 reportDraft 变化（来自编辑器的保存） =====
+  var _selfRefreshing = false;
+  chrome.storage.onChanged.addListener(function(changes, areaName) {
+    if (areaName === "local" && changes.reportDraft && !_selfRefreshing) {
+      _selfRefreshing = true;
+      chrome.storage.local.get(["steps", "logs", "screenshots", "reportDraft"], function(data) {
+        previewDiv.innerHTML = formatReport(data);
+        _selfRefreshing = false;
+      });
+    }
+  });
+
   // ===== 监听消息 =====
   chrome.runtime.onMessage.addListener(function(message, sender, sendResponse) {
     if (message.action === "stopRecordingFromPage") {
@@ -114,6 +126,9 @@ document.addEventListener("DOMContentLoaded", function() {
       statusDiv.innerText = "Debugger错误";
       statusSection.classList.add("recording");
       setTimeout(updateUI, 3000);
+    } else if (message.action === "reportDraftUpdated") {
+      // 编辑器保存后刷新预览
+      refreshPreview();
     }
     sendResponse({ ok: true });
   });
@@ -176,7 +191,7 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   function refreshPreview() {
-    chrome.storage.local.get(["steps", "logs", "screenshots"], function(data) {
+    chrome.storage.local.get(["steps", "logs", "screenshots", "reportDraft"], function(data) {
       previewDiv.innerHTML = formatReport(data);
     });
   }
@@ -291,44 +306,67 @@ document.addEventListener("DOMContentLoaded", function() {
     var logs = data.logs || [];
     var screenshots = data.screenshots || [];
     var draft = data.reportDraft || {};
+    var editedSteps = draft.editedSteps || {};
+    var editedLogs = draft.editedLogs || {};
+
+    // 为步骤生成 localId 并应用编辑
+    var processedSteps = steps.map(function(s, i) {
+      var localId = s._localId || ("s" + i);
+      var edited = editedSteps[localId];
+      if (edited) {
+        var step = Object.assign({}, s, { _localId: localId });
+        if (edited.type != null) step.type = edited.type;
+        if (edited.tagNameCn != null) step.tagNameCn = edited.tagNameCn;
+        if (edited.text != null) step.text = edited.text;
+        if (edited.value != null) step.value = edited.value;
+        return step;
+      }
+      return Object.assign({}, s, { _localId: localId });
+    });
+
+    // 为截图生成 localId
+    var processedShots = screenshots.map(function(s, i) {
+      return Object.assign({}, s, { _localId: s._localId || ("p" + i) });
+    });
 
     // 应用编辑器草稿的过滤
-    if (draft.deletedStepIds && draft.deletedStepIds.length > 0) {
-      steps = steps.filter(function(s) { return draft.deletedStepIds.indexOf(s._localId) === -1; });
-    }
-    if (draft.deletedShotIds && draft.deletedShotIds.length > 0) {
-      screenshots = screenshots.filter(function(s) { return draft.deletedShotIds.indexOf(s._localId) === -1; });
-    }
-    if (draft.hiddenLogIds && draft.hiddenLogIds.length > 0) {
-      logs = logs.filter(function(l) { return draft.hiddenLogIds.indexOf(l.requestId) === -1; });
-    }
+    var deletedStepIds = draft.deletedStepIds || [];
+    var deletedShotIds = draft.deletedShotIds || [];
+    var hiddenLogIds = draft.hiddenLogIds || [];
+
+    steps = processedSteps.filter(function(s) { return deletedStepIds.indexOf(s._localId) === -1; });
+    screenshots = processedShots.filter(function(s) { return deletedShotIds.indexOf(s._localId) === -1; });
+    logs = logs.filter(function(l) { return hiddenLogIds.indexOf(l.requestId) === -1; });
 
     var h = "";
 
     // ----- 一. 操作步骤 -----
-    h += "<p><strong>一. 操作步骤</strong></p>";
+    h += '<p class="section-header"><strong>一. 操作步骤</strong></p>';
     if (steps.length === 0) {
       h += '<p style="color:#999;">无记录步骤</p>';
     } else {
+      h += '<div class="preview-steps">';
       for (var i = 0; i < steps.length; i++) {
         var step = steps[i];
+        var typeLabel = ({ click: "点击", input: "输入", select: "选择", toggle: "切换" })[step.type] || step.type;
+        var label = step.tagNameCn || step.tagName || "元素";
+        var mainLine = "";
         if (step.type === "click") {
-          var skipLabel = ["DIV","SPAN","SECTION","HEADER","FOOTER","NAV","MAIN","ASIDE","ARTICLE","P","FIGURE","FIGCAPTION","DL","DT","DD","OL","UL","LI"];
-          var label = step.tagNameCn || step.tagName;
-          var desc = step.text ? esc(step.text) : "";
-          var prefix = skipLabel.indexOf(step.tagName) !== -1 ? "点击" : "点击" + label;
-          h += "<p>" + (i + 1) + ". " + prefix + (desc ? "\"" + desc + "\"" : "") + "</p>";
+          mainLine = typeLabel + ' <span class="step-text">' + esc(label) + "</span>";
+          if (step.text) mainLine += ' <span class="step-value\">"' + esc(step.text) + '"</span>';
         } else if (step.type === "input") {
-          var inputLabel = step.tagNameCn || step.tagName;
-          h += "<p>" + (i + 1) + ". 在" + inputLabel + "输入: " + esc(String(step.value)) + "</p>";
+          mainLine = '<span class="step-text">' + esc(label) + "</span> 输入: <span class=\"step-value\">" + esc(String(step.value || "")) + "</span>";
         } else if (step.type === "select") {
-          var selectLabel = step.tagNameCn || "下拉框";
-          h += "<p>" + (i + 1) + ". 选择" + selectLabel + ": " + esc(String(step.value)) + "</p>";
+          mainLine = '选择 <span class="step-text">' + esc(label) + "</span>: <span class=\"step-value\">" + esc(String(step.value || "")) + "</span>";
         } else if (step.type === "toggle") {
-          var toggleLabel = step.tagNameCn || "复选框";
-          h += "<p>" + (i + 1) + ". " + esc(String(step.value)) + toggleLabel + "</p>";
+          mainLine = '<span class="step-text">' + esc(label) + "</span> " + esc(String(step.value || ""));
         }
+        h += '<div class="step-card ' + esc(step.type || "") + '">' +
+          '<div class="step-num">' + (i + 1) + '</div>' +
+          '<div><span class="step-type">' + typeLabel + '</span>' + mainLine + '</div>' +
+        '</div>';
       }
+      h += '</div>';
     }
 
     // ----- 二. 接口日志（可展开卡片）-----
